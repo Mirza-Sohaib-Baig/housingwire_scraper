@@ -1,4 +1,4 @@
- /housingwire_scrape/__pycache__/*
+ /housingwire_scrape/__pycache__/
 *.csv
 session_data.txt
 sitemap_cache.json
