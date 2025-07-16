@@ -79,10 +79,7 @@ def main(force_refresh_sitemap: bool = False):
     auth = setup_authentication()
     
     # Set up storage (database with CSV fallback and batch processing)
-    print(f"{Fore.CYAN}🔍 DEBUG: Initializing storage manager...")
-    print(f"{Fore.CYAN}🔍 DEBUG: Batch size from config: {Config.DB_BATCH_SIZE}")
-    storage = StorageManager(use_database=True, csv_fallback=False, batch_size=Config.DB_BATCH_SIZE)
-    print(f"{Fore.CYAN}🔍 DEBUG: Storage manager initialized")
+    storage = StorageManager(use_database=False, csv_fallback=True, batch_size=Config.DB_BATCH_SIZE)
     
     # Step 1: Get all article URLs from sitemaps (using cache if available)
     print(f"\n{Fore.CYAN}🔍 Step 1: Fetching article URLs from sitemaps...")
@@ -124,7 +121,6 @@ def main(force_refresh_sitemap: bool = False):
     # Pass the authenticated session to the scraper
     authenticated_session = auth.session if auth.is_authenticated else None
     saved_count = scrape_and_save_articles_realtime(new_articles, storage, int(Config.DELAY_BETWEEN_REQUESTS), Config.MAX_RETRIES, authenticated_session)
-    print(f"{Fore.CYAN}🔍 DEBUG: Real-time save operation completed, saved {saved_count} articles")
     
     # Step 5: Category saving is now handled automatically during real-time saving
     print(f"\n{Fore.CYAN}📂 Step 5: Category saving completed during real-time processing")

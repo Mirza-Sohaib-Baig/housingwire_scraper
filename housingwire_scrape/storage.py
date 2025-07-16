@@ -36,19 +36,16 @@ class StorageManager:
         Save articles to database (primary) or CSV (fallback) with batch processing
         """
         if not articles_data:
-            print(f"{Fore.YELLOW}⚠️  No articles to save")
             return 0
-        
-        # Debug info (only show once per batch)
-        if len(articles_data) == self.batch_size:  # Only show for full batches
-            print(f"{Fore.CYAN}🔍 DEBUG: Saving {len(articles_data)} articles to database...")
         
         total_saved = 0
         
         if self.use_database and self.db_manager:
             try:
                 total_saved = self._save_articles_batched(articles_data)
-                print(f"{Fore.GREEN}✅ Saved {total_saved} articles to database in batches")
+                # Only show success message for non-silent calls
+                if len(articles_data) > self.batch_size:
+                    print(f"{Fore.GREEN}✅ Saved {total_saved} articles to database in batches")
             except Exception as e:
                 print(f"{Fore.RED}❌ Database save failed: {e}")
                 if self.csv_fallback:
@@ -57,11 +54,34 @@ class StorageManager:
                 else:
                     print(f"{Fore.RED}❌ No CSV fallback enabled, save failed")
         else:
-            print(f"{Fore.CYAN}🔍 DEBUG: Using CSV storage (database not available)")
             total_saved = self._save_to_csv(articles_data, filename)
         
         return total_saved
     
+    def _save_articles_batched_silent(self, articles_data: List[Dict[str, Any]]) -> int:
+        """
+        Save articles in configurable batches without progress bars (for use with main progress bar)
+        """
+        total_articles = len(articles_data)
+        total_saved = 0
+        
+        # Calculate total batches
+        total_batches = (total_articles + self.batch_size - 1) // self.batch_size
+        
+        for i in range(0, total_articles, self.batch_size):
+            batch = articles_data[i:i + self.batch_size]
+            
+            try:
+                if self.db_manager:
+                    saved_in_batch = self.db_manager.save_articles_batch(batch)
+                    total_saved += saved_in_batch
+                    
+            except Exception as e:
+                print(f"{Fore.RED}🔍 DEBUG: Batch failed with error: {e}")
+                # Continue with next batch instead of failing completely
+        
+        return total_saved
+
     def _save_articles_batched(self, articles_data: List[Dict[str, Any]]) -> int:
         """
         Save articles in configurable batches with progress tracking
@@ -69,7 +89,9 @@ class StorageManager:
         total_articles = len(articles_data)
         total_saved = 0
         
-        print(f"{Fore.CYAN}💾 Processing {total_articles:,} articles in batches of {self.batch_size}")
+        # Only show batch processing message for large batches
+        if total_articles > self.batch_size:
+            print(f"{Fore.CYAN}💾 Processing {total_articles:,} articles in batches of {self.batch_size}")
         
         # Calculate total batches
         total_batches = (total_articles + self.batch_size - 1) // self.batch_size
@@ -100,7 +122,6 @@ class StorageManager:
                         })
                         
                 except Exception as e:
-                    print(f"{Fore.RED}🔍 DEBUG: Batch {batch_num} failed with error: {e}")
                     pbar.set_postfix({
                         'Batch Size': len(batch),
                         'Saved': 0,

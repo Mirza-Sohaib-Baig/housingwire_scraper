@@ -178,8 +178,8 @@ def scrape_and_save_articles_realtime(article_urls, storage_manager, delay=2, ma
     print(f"{Fore.CYAN}⏱️  Delay between requests: {delay}s")
     print(f"{Fore.CYAN}📦 Batch size: {batch_size}")
     
-    # Create progress bar for article scraping
-    with tqdm(total=len(article_urls), desc=f"{Fore.GREEN}Scraping & Saving Articles", 
+    # Create a single, persistent progress bar
+    with tqdm(total=len(article_urls), desc=f"{Fore.GREEN}Scraping & Saving", 
               bar_format='{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]',
               position=0, leave=True) as pbar:
         
@@ -198,29 +198,29 @@ def scrape_and_save_articles_realtime(article_urls, storage_manager, delay=2, ma
             
             # Update progress bar with article info
             if article.get('title'):
-                title_preview = article['title'][:30] + "..." if len(article['title']) > 30 else article['title']
+                title_preview = article['title'][:25] + "..." if len(article['title']) > 25 else article['title']
                 pbar.set_postfix({
                     'Title': title_preview,
-                    'Category': article.get('category', 'N/A'),
                     'Batch': f"{len(current_batch)}/{batch_size}",
-                    'Total Saved': total_saved,
+                    'Saved': total_saved,
                     'Status': f"{Fore.GREEN}✓" if not article.get('error') else f"{Fore.RED}✗"
                 })
             else:
                 pbar.set_postfix({
                     'Title': 'No title',
-                    'Category': 'N/A',
                     'Batch': f"{len(current_batch)}/{batch_size}",
-                    'Total Saved': total_saved,
+                    'Saved': total_saved,
                     'Status': f"{Fore.RED}✗"
                 })
             
             # Check if batch is full or if this is the last article
             if len(current_batch) >= batch_size or i == len(article_urls) - 1:
-                # Clear the line and show batch save message
-                pbar.write(f"\n{Fore.CYAN}💾 Saving batch of {len(current_batch)} articles...")
+                # Show batch save message inline
+                pbar.write(f"{Fore.CYAN}💾 Saving batch of {len(current_batch)} articles...")
+                
                 try:
-                    batch_saved = storage_manager.save_articles(current_batch)
+                    # Save batch without showing internal progress bars
+                    batch_saved = storage_manager._save_articles_batched_silent(current_batch)
                     total_saved += batch_saved
                     pbar.write(f"{Fore.GREEN}✅ Batch saved: {batch_saved} articles (Total: {total_saved})")
                 except Exception as e:
