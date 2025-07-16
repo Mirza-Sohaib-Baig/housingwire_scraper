@@ -1,4 +1,8 @@
 requests
 beautifulsoup4
 pandas
-python-dotenv 
+python-dotenv
+psycopg2-binary
+sqlalchemy
+tqdm
+colorama 

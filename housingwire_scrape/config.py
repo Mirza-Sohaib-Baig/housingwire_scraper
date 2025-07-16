@@ -27,6 +27,12 @@ class Config:
     MAX_RETRIES = 3
     REQUEST_TIMEOUT = 30  # seconds
     
+    # Database settings
+    DB_BATCH_SIZE = 100  # Number of articles to save in each batch
+    
+    # Cache settings
+    SITEMAP_CACHE_MAX_AGE = 6  # Hours before cache expires (default: 6 hours)
+    
     # Output settings
     OUTPUT_FILENAME = "housingwire_articles.csv"
     
@@ -49,6 +55,22 @@ class Config:
                 cls.DELAY_BETWEEN_REQUESTS = float(delay)
             except ValueError:
                 pass
+        
+        # Optional: Override batch size from environment
+        batch_size = os.getenv('DB_BATCH_SIZE')
+        if batch_size:
+            try:
+                cls.DB_BATCH_SIZE = int(batch_size)
+            except ValueError:
+                pass
+        
+        # Optional: Override cache max age from environment
+        cache_age = os.getenv('SITEMAP_CACHE_MAX_AGE')
+        if cache_age:
+            try:
+                cls.SITEMAP_CACHE_MAX_AGE = int(cache_age)
+            except ValueError:
+                pass
     
     @classmethod
     def load_from_file(cls, config_file: str = "config.txt"):
@@ -62,6 +84,7 @@ class Config:
         token_url=https://housingwire.com/login?token=xyz
         session_file=my_session.txt
         delay=2
+        batch_size=100
         """
         if not os.path.exists(config_file):
             return
@@ -92,6 +115,11 @@ class Config:
                                 cls.DELAY_BETWEEN_REQUESTS = float(value)
                             except ValueError:
                                 pass
+                        elif key == 'batch_size':
+                            try:
+                                cls.DB_BATCH_SIZE = int(value)
+                            except ValueError:
+                                pass
         except Exception as e:
             print(f"Error loading config file: {e}")
     
@@ -112,14 +140,17 @@ class Config:
     def get_auth_method(cls) -> str:
         """
         Determine which authentication method to use
+        Priority: session_file > token_url > email_token > username_password > none
         """
-        if cls.TOKEN_URL:
+        # First check if we have a valid session file
+        if cls.SESSION_FILE and os.path.exists(cls.SESSION_FILE):
+            return "session_file"
+        # Then check other authentication methods
+        elif cls.TOKEN_URL:
             return "token_url"
         elif cls.EMAIL and cls.TOKEN:
             return "email_token"
         elif cls.USERNAME and cls.PASSWORD:
             return "username_password"
-        elif cls.SESSION_FILE and os.path.exists(cls.SESSION_FILE):
-            return "session_file"
         else:
             return "none" 

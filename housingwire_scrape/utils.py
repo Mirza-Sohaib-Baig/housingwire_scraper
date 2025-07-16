@@ -3,6 +3,11 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urljoin
 import time
 import random
+from tqdm import tqdm
+from colorama import init, Fore, Back, Style
+
+# Initialize colorama for cross-platform colored output
+init(autoreset=True)
 
 def create_session():
     """
@@ -42,13 +47,13 @@ def get_sitemap_urls(sitemap_index_url, session=None, max_retries=3):
             return sitemap_urls
             
         except Exception as e:
-            print(f"Attempt {attempt + 1} failed for sitemap index: {e}")
+            print(f"{Fore.RED}Attempt {attempt + 1} failed for sitemap index: {e}")
             if attempt < max_retries - 1:
                 wait_time = (attempt + 1) * 5 + random.uniform(1, 3)
-                print(f"Waiting {wait_time:.1f} seconds before retry...")
+                print(f"{Fore.YELLOW}Waiting {wait_time:.1f} seconds before retry...")
                 time.sleep(wait_time)
             else:
-                print(f"Failed to fetch sitemap index after {max_retries} attempts")
+                print(f"{Fore.RED}Failed to fetch sitemap index after {max_retries} attempts")
                 return []
 
 def get_urls_from_sitemap(sitemap_url, session=None, max_retries=3):
@@ -82,46 +87,72 @@ def get_urls_from_sitemap(sitemap_url, session=None, max_retries=3):
             return urls
             
         except Exception as e:
-            print(f"Attempt {attempt + 1} failed for sitemap {sitemap_url}: {e}")
+            print(f"{Fore.RED}Attempt {attempt + 1} failed for sitemap {sitemap_url}: {e}")
             if attempt < max_retries - 1:
                 wait_time = (attempt + 1) * 5 + random.uniform(1, 3)
-                print(f"Waiting {wait_time:.1f} seconds before retry...")
+                print(f"{Fore.YELLOW}Waiting {wait_time:.1f} seconds before retry...")
                 time.sleep(wait_time)
             else:
-                print(f"Failed to fetch sitemap {sitemap_url} after {max_retries} attempts")
+                print(f"{Fore.RED}Failed to fetch sitemap {sitemap_url} after {max_retries} attempts")
                 return []
 
-def get_all_article_urls(sitemap_index_url, max_retries=3):
+def get_all_article_urls(sitemap_index_url, session=None, max_retries=3):
     """
-    Get all article URLs from all post sitemaps with better error handling
+    Get all article URLs from all post sitemaps with better error handling and progress bars
     """
-    session = create_session()
+    if session is None:
+        session = create_session()
     sitemap_urls = get_sitemap_urls(sitemap_index_url, session, max_retries)
     if not sitemap_urls:
+        print(f"{Fore.RED}No sitemaps found!")
         return []
     post_sitemaps = [url for url in sitemap_urls if 'post-sitemap' in url]
+    
+    if not post_sitemaps:
+        print(f"{Fore.RED}No post sitemaps found!")
+        return []
     
     all_articles = []
     successful_sitemaps = 0
     
-    for i, sitemap_url in enumerate(post_sitemaps):
-        print(f"Processing sitemap {i+1}/{len(post_sitemaps)}: {sitemap_url}")
-        articles = get_urls_from_sitemap(sitemap_url, session, max_retries)
-        
-        if articles:
-            all_articles.extend(articles)
-            successful_sitemaps += 1
-            print(f"Successfully processed sitemap with {len(articles)} articles")
-        else:
-            print(f"Failed to process sitemap: {sitemap_url}")
-        
-        # Add longer delay between sitemaps
-        if i < len(post_sitemaps) - 1:
-            wait_time = 3 + random.uniform(1, 2)
-            print(f"Waiting {wait_time:.1f} seconds before next sitemap...")
-            time.sleep(wait_time)
+    print(f"{Fore.CYAN}📊 Found {len(post_sitemaps)} post sitemaps to process")
+    print(f"{Fore.CYAN}🚀 Starting sitemap processing...")
     
-    print(f"Successfully processed {successful_sitemaps}/{len(post_sitemaps)} sitemaps")
+    # Create progress bar for sitemaps
+    with tqdm(total=len(post_sitemaps), desc=f"{Fore.BLUE}Processing Sitemaps", 
+              bar_format='{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]') as pbar:
+        
+        for i, sitemap_url in enumerate(post_sitemaps):
+            # Update progress bar description
+            pbar.set_description(f"{Fore.BLUE}Processing Sitemap {i+1}/{len(post_sitemaps)}")
+            
+            articles = get_urls_from_sitemap(sitemap_url, session, max_retries)
+            
+            if articles:
+                all_articles.extend(articles)
+                successful_sitemaps += 1
+                pbar.set_postfix({
+                    'Articles': len(articles),
+                    'Total': len(all_articles),
+                    'Success': f"{Fore.GREEN}✓"
+                })
+            else:
+                pbar.set_postfix({
+                    'Articles': 0,
+                    'Total': len(all_articles),
+                    'Status': f"{Fore.RED}✗"
+                })
+            
+            pbar.update(1)
+            
+            # Add delay between sitemaps (but don't show in progress bar)
+            if i < len(post_sitemaps) - 1:
+                wait_time = 3 + random.uniform(1, 2)
+                time.sleep(wait_time)
+    
+    print(f"\n{Fore.GREEN}✅ Successfully processed {successful_sitemaps}/{len(post_sitemaps)} sitemaps")
+    print(f"{Fore.GREEN}📈 Total articles found: {len(all_articles):,}")
+    
     return all_articles
 
 def get_category_urls(sitemap_index_url, max_retries=3):

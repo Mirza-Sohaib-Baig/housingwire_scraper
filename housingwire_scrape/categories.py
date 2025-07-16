@@ -6,11 +6,11 @@ def get_category_urls_from_sitemap(sitemap_index_url):
     """
     return get_category_urls(sitemap_index_url)
 
-def get_all_article_urls_from_sitemap(sitemap_index_url):
+def get_all_article_urls_from_sitemap(sitemap_index_url, session=None):
     """
     Get all article URLs from all post sitemaps
     """
-    return get_all_article_urls(sitemap_index_url)
+    return get_all_article_urls(sitemap_index_url, session)
 
 def categorize_articles(articles, categories):
     """

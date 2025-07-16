@@ -2,7 +2,7 @@ import requests
 import time
 import re
 from urllib.parse import urljoin, urlparse, parse_qs
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from .utils import create_session
 
 class HousingWireAuth:
@@ -28,11 +28,11 @@ class HousingWireAuth:
             
             # Extract common WordPress nonces and tokens
             nonce = soup.find('input', {'name': '_wpnonce'})
-            nonce_value = nonce.get('value') if nonce else ''
+            nonce_value = nonce.get('value') if nonce and isinstance(nonce, Tag) else ''
             
             # Look for other potential tokens
             redirect_to = soup.find('input', {'name': 'redirect_to'})
-            redirect_value = redirect_to.get('value') if redirect_to else self.base_url
+            redirect_value = redirect_to.get('value') if redirect_to and isinstance(redirect_to, Tag) else self.base_url
             
             return {
                 'nonce': nonce_value,
@@ -181,10 +181,10 @@ class HousingWireAuth:
             
             # Check if loaded session is still valid
             if self.check_authentication():
-                print("Successfully loaded and validated session")
+                # print("Successfully loaded and validated session")
                 return True
             else:
-                print("Loaded session is invalid or expired")
+                # print("Loaded session is invalid or expired")
                 return False
                 
         except FileNotFoundError:
