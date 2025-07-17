@@ -249,46 +249,30 @@ class StorageManager:
             
             print(f"{Fore.CYAN}📊 Found {len(new_articles_filtered)} new articles out of {len(new_articles)} total")
             return new_articles_filtered
-
-# Legacy functions for backward compatibility
-def save_to_csv(data, filename):
-    """
-    Legacy function - use StorageManager instead
-    """
-    storage = StorageManager(use_database=False)
-    return storage._save_to_csv(data, filename)
-
-def save_by_category(articles_by_category, base_filename):
-    """
-    Legacy function - use StorageManager instead
-    """
-    storage = StorageManager(use_database=False)
-    return storage.save_by_category(articles_by_category, base_filename)
-
-def save_with_timestamp(data, base_filename):
-    """
-    Legacy function - use StorageManager instead
-    """
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{base_filename}_{timestamp}.csv"
-    storage = StorageManager(use_database=False)
-    return storage._save_to_csv(data, filename)
-
-def load_existing_data(filename):
-    """
-    Legacy function - use StorageManager instead
-    """
-    if os.path.exists(filename):
-        try:
-            df = pd.read_csv(filename)
-            return df.to_dict('records')
-        except Exception as e:
-            print(f"Error loading existing data: {e}")
-    return []
-
-def get_new_articles(existing_articles, new_articles):
-    """
-    Legacy function - use StorageManager instead
-    """
-    storage = StorageManager(use_database=False)
-    return storage.get_new_articles(existing_articles, new_articles) 
+    
+    def filter_new_urls(self, urls: List[str]) -> List[str]:
+        """
+        Efficiently filter out URLs that already exist in the database
+        This is used for pre-filtering before scraping to avoid wasting time on already scraped articles
+        """
+        if not urls:
+            return []
+        
+        if self.use_database and self.db_manager:
+            return self.db_manager.filter_new_urls(urls)
+        else:
+            # CSV fallback - check all CSV files
+            existing_urls = set()
+            csv_files = [f for f in os.listdir('.') if f.startswith('housingwire_articles') and f.endswith('.csv')]
+            
+            for csv_file in csv_files:
+                try:
+                    df = pd.read_csv(csv_file)
+                    if 'url' in df.columns:
+                        existing_urls.update(df['url'].tolist())
+                except:
+                    continue
+            
+            new_urls = [url for url in urls if url not in existing_urls]
+            print(f"{Fore.CYAN}📊 Found {len(new_urls)} new URLs out of {len(urls)} total")
+            return new_urls 

@@ -79,7 +79,7 @@ def main(force_refresh_sitemap: bool = False):
     auth = setup_authentication()
     
     # Set up storage (database with CSV fallback and batch processing)
-    storage = StorageManager(use_database=False, csv_fallback=True, batch_size=Config.DB_BATCH_SIZE)
+    storage = StorageManager(use_database=True, csv_fallback=True, batch_size=Config.DB_BATCH_SIZE)
     
     # Step 1: Get all article URLs from sitemaps (using cache if available)
     print(f"\n{Fore.CYAN}🔍 Step 1: Fetching article URLs from sitemaps...")
@@ -92,29 +92,23 @@ def main(force_refresh_sitemap: bool = False):
         print(f"{Fore.RED}❌ No articles found. Exiting.")
         return
     
-    # Step 2: Filter out already scraped articles
-    print(f"\n{Fore.CYAN}🔍 Step 2: Checking for existing articles...")
-    if storage.use_database:
-        # Database handles duplicate checking automatically
-        new_articles = article_urls
-        print(f"{Fore.CYAN}💾 Database mode: will check for duplicates during save")
-    else:
-        # CSV fallback - load existing data
-        existing_articles = []
-        csv_files = [f for f in os.listdir('.') if f.startswith('housingwire_articles') and f.endswith('.csv')]
-        for csv_file in csv_files:
-            try:
-                import pandas as pd
-                df = pd.read_csv(csv_file)
-                existing_articles.extend(df.to_dict('records'))
-            except:
-                continue
-        
-        new_articles = storage.get_new_articles(existing_articles, article_urls)
+    # Step 2: Pre-filter URLs to avoid scraping already existing articles
+    print(f"\n{Fore.CYAN}🔍 Step 2: Pre-filtering URLs to check for existing articles...")
     
-    if not new_articles:
+    # Extract URLs from article data
+    urls_to_check = [article.get('url', '') for article in article_urls if article.get('url')]
+    
+    # Filter out URLs that already exist in the database
+    new_urls = storage.filter_new_urls(urls_to_check)
+    
+    if not new_urls:
         print(f"{Fore.GREEN}✅ No new articles to scrape. All articles are already in storage.")
         return
+    
+    # Filter article_urls to only include new URLs
+    new_articles = [article for article in article_urls if article.get('url', '') in new_urls]
+    
+    print(f"{Fore.GREEN}✅ Found {len(new_articles)} new articles to scrape out of {len(article_urls)} total")
     
     # Step 3: Scrape and save articles in real-time batches (using authenticated session if available)
     print(f"\n{Fore.CYAN}📰 Step 3: Scraping and saving {len(new_articles)} new articles in real-time batches...")

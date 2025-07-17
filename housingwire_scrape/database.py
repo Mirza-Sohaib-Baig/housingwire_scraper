@@ -162,16 +162,11 @@ class DatabaseManager:
     def save_article(self, article_data: Dict[str, Any]) -> Optional[Article]:
         """
         Save a single article to the database
+        Note: This method assumes URLs have been pre-filtered to exclude already existing articles
         """
         session = self.get_session()
         try:
-            # Check if article already exists
-            existing_article = session.query(Article).filter(Article.url == article_data['url']).first()
-            if existing_article:
-                logger.info(f"Article already exists: {article_data['url']}")
-                return existing_article
-            
-            # Create new article
+            # Create new article (no need to check for duplicates since URLs are pre-filtered)
             article = Article(
                 url=article_data['url'],
                 title=article_data.get('title', ''),
@@ -182,7 +177,7 @@ class DatabaseManager:
                 summary=article_data.get('summary', '')
             )
             
-            # Handle tags
+            # Handle tags - ensure proper session management
             if article_data.get('tags'):
                 for tag_name in article_data['tags']:
                     tag = self._get_or_create_tag(session, tag_name)
@@ -192,7 +187,7 @@ class DatabaseManager:
             session.commit()
             session.refresh(article)
             
-            logger.info(f"Saved article: {article.title}")
+            # logger.info(f"Saved article: {article.title}")
             return article
             
         except Exception as e:
@@ -205,6 +200,7 @@ class DatabaseManager:
     def save_articles_batch(self, articles_data: List[Dict[str, Any]]) -> int:
         """
         Save multiple articles to the database
+        Note: This method assumes URLs have been pre-filtered to exclude already existing articles
         """
         saved_count = 0
         session = self.get_session()
@@ -212,12 +208,7 @@ class DatabaseManager:
         try:
             for article_data in articles_data:
                 try:
-                    # Check if article already exists
-                    existing_article = session.query(Article).filter(Article.url == article_data['url']).first()
-                    if existing_article:
-                        continue
-                    
-                    # Create new article
+                    # Create new article (no need to check for duplicates since URLs are pre-filtered)
                     article = Article(
                         url=article_data['url'],
                         title=article_data.get('title', ''),
@@ -228,7 +219,7 @@ class DatabaseManager:
                         summary=article_data.get('summary', '')
                     )
                     
-                    # Handle tags
+                    # Handle tags - ensure proper session management
                     if article_data.get('tags'):
                         for tag_name in article_data['tags']:
                             tag = self._get_or_create_tag(session, tag_name)
@@ -242,7 +233,7 @@ class DatabaseManager:
                     continue
             
             session.commit()
-            logger.info(f"Successfully saved {saved_count} new articles")
+            # logger.info(f"Successfully saved {saved_count} new articles")
             return saved_count
             
         except Exception as e:
@@ -256,11 +247,16 @@ class DatabaseManager:
         """
         Get existing tag or create new one
         """
+        # First try to get from session (in case it was already added in this transaction)
+        for obj in session:
+            if isinstance(obj, Tag) and obj.name == tag_name:
+                return obj
+        
+        # Then check database
         tag = session.query(Tag).filter(Tag.name == tag_name).first()
         if not tag:
             tag = Tag(name=tag_name)
             session.add(tag)
-            session.flush()  # Get the ID
         return tag
     
     def _parse_date(self, date_string: str) -> Optional[date]:
@@ -336,4 +332,61 @@ class DatabaseManager:
                 'articles_by_category': {cat: count for cat, count in category_counts}
             }
         finally:
-            self.close_session(session) 
+            self.close_session(session)
+    
+    def get_existing_urls(self, urls: List[str]) -> set:
+        """
+        Efficiently check which URLs from a list already exist in the database
+        Returns a set of URLs that already exist
+        
+        This method is optimized for large URL lists:
+        - Uses a single database query with IN clause
+        - Handles very large lists efficiently
+        - Returns results as a set for fast lookups
+        """
+        if not urls:
+            return set()
+        
+        session = self.get_session()
+        try:
+            # Query all existing URLs in one go using IN clause for maximum efficiency
+            # This is much faster than checking URLs one by one
+            existing_articles = session.query(Article.url).filter(Article.url.in_(urls)).all()
+            existing_urls = {article[0] for article in existing_articles}
+            return existing_urls
+        except Exception as e:
+            logger.error(f"Error checking existing URLs: {e}")
+            return set()
+        finally:
+            self.close_session(session)
+    
+    def filter_new_urls(self, urls: List[str]) -> List[str]:
+        """
+        Filter out URLs that already exist in the database
+        Returns a list of URLs that don't exist yet
+        
+        This method is highly optimized for large URL lists:
+        - Uses a single database query with IN clause
+        - Processes URLs in batches if the list is very large (>10,000 URLs)
+        - Returns only URLs that need to be scraped
+        """
+        if not urls:
+            return []
+        
+        # For very large URL lists, process in batches to avoid memory issues
+        batch_size = 10000
+        if len(urls) > batch_size:
+            logger.info(f"Processing {len(urls)} URLs in batches of {batch_size}")
+            new_urls = []
+            for i in range(0, len(urls), batch_size):
+                batch_urls = urls[i:i + batch_size]
+                existing_urls = self.get_existing_urls(batch_urls)
+                batch_new_urls = [url for url in batch_urls if url not in existing_urls]
+                new_urls.extend(batch_new_urls)
+        else:
+            # For smaller lists, process all at once
+            existing_urls = self.get_existing_urls(urls)
+            new_urls = [url for url in urls if url not in existing_urls]
+        
+        logger.info(f"Filtered {len(new_urls)} new URLs out of {len(urls)} total URLs")
+        return new_urls 

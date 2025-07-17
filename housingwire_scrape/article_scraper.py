@@ -162,6 +162,7 @@ def scrape_articles_batch(article_urls, delay=2, max_retries=3, session=None):
 def scrape_and_save_articles_realtime(article_urls, storage_manager, delay=2, max_retries=3, session=None):
     """
     Scrape articles and save them in real-time batches as soon as batch size is reached
+    Note: This function assumes URLs have been pre-filtered to exclude already existing articles
     """
     if session is None:
         session = create_session()
@@ -220,6 +221,7 @@ def scrape_and_save_articles_realtime(article_urls, storage_manager, delay=2, ma
                 
                 try:
                     # Save batch without showing internal progress bars
+                    # Note: No need for duplicate checking here since URLs are pre-filtered
                     batch_saved = storage_manager._save_articles_batched_silent(current_batch)
                     total_saved += batch_saved
                     pbar.write(f"{Fore.GREEN}✅ Batch saved: {batch_saved} articles (Total: {total_saved})")
