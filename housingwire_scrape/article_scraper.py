@@ -96,68 +96,7 @@ def scrape_article(url, session=None, max_retries=3):
                     'error': str(e)
                 }
 
-def scrape_articles_batch(article_urls, delay=2, max_retries=3, session=None):
-    """
-    Scrape multiple articles with a delay between requests and retry logic with progress bars
-    """
-    if session is None:
-        session = create_session()
-    scraped_articles = []
-    
-    if not article_urls:
-        print(f"{Fore.YELLOW}⚠️  No articles to scrape")
-        return scraped_articles
-    
-    print(f"{Fore.CYAN}📰 Starting to scrape {len(article_urls)} articles...")
-    print(f"{Fore.CYAN}⏱️  Delay between requests: {delay}s")
-    
-    # Create progress bar for article scraping
-    with tqdm(total=len(article_urls), desc=f"{Fore.GREEN}Scraping Articles", 
-              bar_format='{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]') as pbar:
-        
-        for i, article_data in enumerate(article_urls):
-            url = article_data.get('url')
-            if not url:
-                pbar.update(1)
-                continue
-            
-            # Update progress bar description
-            pbar.set_description(f"{Fore.GREEN}Scraping Article {i+1}/{len(article_urls)}")
-            
-            article = scrape_article(url, session, max_retries)
-            scraped_articles.append(article)
-            
-            # Update progress bar with article info
-            if article.get('title'):
-                title_preview = article['title'][:30] + "..." if len(article['title']) > 30 else article['title']
-                pbar.set_postfix({
-                    'Title': title_preview,
-                    'Category': article.get('category', 'N/A'),
-                    'Status': f"{Fore.GREEN}✓" if not article.get('error') else f"{Fore.RED}✗"
-                })
-            else:
-                pbar.set_postfix({
-                    'Title': 'No title',
-                    'Category': 'N/A',
-                    'Status': f"{Fore.RED}✗"
-                })
-            
-            pbar.update(1)
-            
-            # Add delay to be respectful to the server
-            if i < len(article_urls) - 1:  # Don't delay after the last request
-                time.sleep(delay)
-    
-    # Summary
-    successful = len([a for a in scraped_articles if not a.get('error')])
-    failed = len([a for a in scraped_articles if a.get('error')])
-    
-    print(f"\n{Fore.GREEN}✅ Scraping completed!")
-    print(f"{Fore.GREEN}📊 Successfully scraped: {successful} articles")
-    if failed > 0:
-        print(f"{Fore.RED}❌ Failed to scrape: {failed} articles")
-    
-    return scraped_articles
+
 
 def scrape_and_save_articles_realtime(article_urls, storage_manager, delay=2, max_retries=3, session=None):
     """

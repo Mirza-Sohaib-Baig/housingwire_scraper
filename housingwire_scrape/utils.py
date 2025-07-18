@@ -155,16 +155,4 @@ def get_all_article_urls(sitemap_index_url, session=None, max_retries=3):
     
     return all_articles
 
-def get_category_urls(sitemap_index_url, max_retries=3):
-    """
-    Get category URLs from the category sitemap with retry logic
-    """
-    session = create_session()
-    sitemap_urls = get_sitemap_urls(sitemap_index_url, session, max_retries)
-    if not sitemap_urls:
-        return []
-    category_sitemap = [url for url in sitemap_urls if 'category-sitemap' in url]
-    
-    if category_sitemap:
-        return get_urls_from_sitemap(category_sitemap[0], session, max_retries)
-    return [] 
+ 

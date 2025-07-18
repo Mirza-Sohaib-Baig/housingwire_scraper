@@ -77,8 +77,8 @@ class StorageManager:
                     total_saved += saved_in_batch
                     
             except Exception as e:
-                print(f"{Fore.RED}🔍 DEBUG: Batch failed with error: {e}")
                 # Continue with next batch instead of failing completely
+                pass
         
         return total_saved
 
@@ -142,8 +142,7 @@ class StorageManager:
         if not data:
             return 0
         
-        print(f"{Fore.CYAN}🔍 DEBUG: Saving to CSV file: {filename}")
-        print(f"{Fore.CYAN}🔍 DEBUG: CSV data count: {len(data)}")
+
         
         try:
             # Convert list of dictionaries to DataFrame
@@ -156,11 +155,9 @@ class StorageManager:
             # Save to CSV
             df.to_csv(filename, index=False, encoding='utf-8')
             print(f"{Fore.GREEN}✅ Saved {len(data)} articles to {filename}")
-            print(f"{Fore.CYAN}🔍 DEBUG: CSV file created successfully")
             return len(data)
             
         except Exception as e:
-            print(f"{Fore.RED}🔍 DEBUG: CSV save failed with error: {e}")
             print(f"{Fore.RED}❌ Error saving to CSV: {e}")
             return 0
     

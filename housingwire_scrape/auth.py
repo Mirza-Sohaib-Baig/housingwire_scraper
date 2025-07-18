@@ -194,18 +194,4 @@ class HousingWireAuth:
             print(f"Error loading session: {e}")
             return False
     
-    def refresh_session(self):
-        """
-        Refresh the current session if needed
-        """
-        try:
-            # Visit the main page to refresh session
-            response = self.session.get(self.base_url, timeout=30)
-            response.raise_for_status()
-            
-            # Check if session is still valid
-            return self.check_authentication()
-            
-        except Exception as e:
-            print(f"Error refreshing session: {e}")
-            return False 
+ 
